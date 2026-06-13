@@ -1,1 +1,759 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Gereja Bether Malaysia — Bahtera Cahaya</title>
+<meta name="description" content="Gereja Bether Malaysia (GBM) — sebuah pelayaran iman menembusi kegelapan, menuju Cahaya." />
 
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400&family=Manrope:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+<style>
+  :root{
+    --void:#060912;
+    --void-2:#0a0f24;
+    --indigo:#131a3a;
+    --violet:#5b3fa6;
+    --magenta:#b75cff;
+    --gold:#f3c969;
+    --gold-dim:rgba(243,201,105,.32);
+    --white:#f4f1e9;
+    --slate:#9aa3c7;
+    --slate-dim:rgba(154,163,199,.5);
+    --display:"Fraunces",Georgia,serif;
+    --body:"Manrope",system-ui,sans-serif;
+  }
+
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:var(--body);
+    background:var(--void);
+    color:var(--white);
+    overflow-x:hidden;
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+  }
+  body.loading{overflow:hidden;height:100vh}
+
+  ::selection{background:var(--gold);color:var(--void)}
+
+  /* ---------- 3D CANVAS ---------- */
+  #scene{
+    position:fixed;
+    inset:0;
+    z-index:0;
+    width:100%;
+    height:100%;
+  }
+  .veil{
+    position:fixed;
+    inset:0;
+    z-index:1;
+    pointer-events:none;
+    background:
+      radial-gradient(120% 80% at 50% 0%, transparent 40%, rgba(6,9,18,.55) 100%),
+      linear-gradient(180deg, rgba(6,9,18,.35) 0%, transparent 22%, transparent 78%, rgba(6,9,18,.6) 100%);
+  }
+
+  .wrap{position:relative;z-index:2}
+
+  /* ---------- PRELOADER ---------- */
+  #loader{
+    position:fixed;inset:0;z-index:50;
+    background:var(--void);
+    display:flex;flex-direction:column;
+    align-items:center;justify-content:center;
+    gap:1.4rem;
+    transition:opacity 1s ease, visibility 1s ease;
+  }
+  #loader.done{opacity:0;visibility:hidden}
+  .loader-mark{
+    font-family:var(--display);
+    font-size:clamp(2.6rem,7vw,4.4rem);
+    letter-spacing:.18em;
+    color:var(--white);
+    font-weight:400;
+  }
+  .loader-mark span{color:var(--gold)}
+  .loader-bar{
+    width:min(220px,52vw);height:1px;background:rgba(255,255,255,.12);
+    position:relative;overflow:hidden;
+  }
+  .loader-bar::after{
+    content:"";position:absolute;inset:0;width:40%;
+    background:linear-gradient(90deg,transparent,var(--gold),transparent);
+    animation:slide 1.4s ease-in-out infinite;
+  }
+  @keyframes slide{0%{transform:translateX(-120%)}100%{transform:translateX(360%)}}
+  .loader-sub{font-size:.7rem;letter-spacing:.4em;color:var(--slate);text-transform:uppercase}
+
+  /* ---------- NAV ---------- */
+  nav{
+    position:fixed;top:0;left:0;right:0;z-index:30;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:1.5rem clamp(1.2rem,5vw,4rem);
+    transition:background .4s ease, padding .4s ease, border-color .4s ease;
+    border-bottom:1px solid transparent;
+  }
+  nav.scrolled{
+    background:rgba(6,9,18,.6);
+    backdrop-filter:blur(14px);
+    -webkit-backdrop-filter:blur(14px);
+    padding-top:1rem;padding-bottom:1rem;
+    border-bottom:1px solid rgba(255,255,255,.06);
+  }
+  .brand{
+    font-family:var(--display);
+    font-size:1.5rem;letter-spacing:.16em;font-weight:500;
+    display:flex;align-items:center;gap:.6rem;text-decoration:none;color:var(--white);
+  }
+  .brand .dot{
+    width:7px;height:7px;border-radius:50%;
+    background:var(--gold);box-shadow:0 0 14px 2px var(--gold);
+  }
+  .nav-links{display:flex;align-items:center;gap:2.2rem}
+  .nav-links a{
+    color:var(--slate);text-decoration:none;font-size:.82rem;
+    letter-spacing:.08em;font-weight:500;transition:color .3s ease;
+    position:relative;
+  }
+  .nav-links a:not(.btn)::after{
+    content:"";position:absolute;left:0;bottom:-6px;height:1px;width:0;
+    background:var(--gold);transition:width .35s ease;
+  }
+  .nav-links a:not(.btn):hover{color:var(--white)}
+  .nav-links a:not(.btn):hover::after{width:100%}
+  .btn{
+    border:1px solid var(--gold-dim);
+    color:var(--gold);
+    padding:.6rem 1.3rem;border-radius:100px;
+    font-size:.8rem;letter-spacing:.06em;
+    transition:all .35s ease;background:transparent;cursor:pointer;
+  }
+  .btn:hover{background:var(--gold);color:var(--void);box-shadow:0 0 26px var(--gold-dim)}
+  .menu-toggle{display:none;background:none;border:none;color:var(--white);cursor:pointer;font-size:1.4rem}
+
+  /* ---------- LAYOUT PRIMITIVES ---------- */
+  section{position:relative;padding:clamp(5rem,12vh,9rem) clamp(1.2rem,6vw,6rem)}
+  .eyebrow{
+    font-size:.72rem;letter-spacing:.42em;text-transform:uppercase;
+    color:var(--gold);margin-bottom:1.4rem;display:inline-flex;align-items:center;gap:.8rem;
+  }
+  .eyebrow::before{content:"";width:30px;height:1px;background:var(--gold-dim)}
+  h2{
+    font-family:var(--display);font-weight:400;
+    font-size:clamp(2rem,5vw,3.5rem);line-height:1.08;
+    letter-spacing:-.01em;margin-bottom:1.4rem;
+  }
+  h2 em{font-style:italic;color:var(--gold)}
+  .lead{color:var(--slate);font-size:clamp(1rem,1.4vw,1.15rem);max-width:48ch}
+
+  /* ---------- HERO ---------- */
+  .hero{
+    min-height:100svh;display:flex;flex-direction:column;
+    justify-content:center;align-items:flex-start;
+    padding-top:8rem;padding-bottom:6rem;
+  }
+  .hero-eyebrow{
+    overflow:hidden;font-size:.74rem;letter-spacing:.5em;text-transform:uppercase;
+    color:var(--gold);margin-bottom:1.6rem;
+  }
+  .hero h1{
+    font-family:var(--display);font-weight:300;
+    font-size:clamp(2.8rem,9vw,7rem);line-height:.98;
+    letter-spacing:-.02em;max-width:14ch;
+  }
+  .hero h1 .line{display:block;overflow:hidden}
+  .hero h1 .line > span{display:block;will-change:transform}
+  .hero h1 em{font-style:italic;font-weight:400;color:var(--gold)}
+  .hero-sub{
+    margin-top:2rem;max-width:42ch;color:var(--slate);
+    font-size:clamp(1rem,1.6vw,1.25rem);overflow:hidden;
+  }
+  .hero-cta{margin-top:2.6rem;display:flex;gap:1rem;flex-wrap:wrap;align-items:center}
+  .cta-primary{
+    background:var(--gold);color:var(--void);border:none;
+    padding:.95rem 2rem;border-radius:100px;font-size:.9rem;font-weight:600;
+    letter-spacing:.03em;cursor:pointer;text-decoration:none;
+    transition:transform .35s ease, box-shadow .35s ease;
+    box-shadow:0 0 0 0 var(--gold-dim);
+  }
+  .cta-primary:hover{transform:translateY(-3px);box-shadow:0 14px 40px var(--gold-dim)}
+  .cta-ghost{
+    color:var(--white);text-decoration:none;font-size:.9rem;letter-spacing:.04em;
+    display:inline-flex;align-items:center;gap:.55rem;transition:gap .3s ease,color .3s ease;
+  }
+  .cta-ghost:hover{gap:.9rem;color:var(--gold)}
+  .scroll-hint{
+    position:absolute;bottom:2rem;left:clamp(1.2rem,6vw,6rem);
+    font-size:.66rem;letter-spacing:.34em;text-transform:uppercase;color:var(--slate-dim);
+    display:flex;align-items:center;gap:.8rem;
+  }
+  .scroll-hint .rail{position:relative;width:1px;height:46px;background:rgba(255,255,255,.12);overflow:hidden}
+  .scroll-hint .rail::after{content:"";position:absolute;top:0;left:0;width:100%;height:40%;background:var(--gold);animation:fall 2.4s cubic-bezier(.7,0,.3,1) infinite}
+  @keyframes fall{0%{transform:translateY(-120%)}100%{transform:translateY(280%)}}
+
+  /* ---------- BETHER MEANING ---------- */
+  .verse{max-width:760px;margin:0 auto;text-align:center}
+  .verse blockquote{
+    font-family:var(--display);font-style:italic;font-weight:300;
+    font-size:clamp(1.6rem,4vw,3rem);line-height:1.25;color:var(--white);
+  }
+  .verse blockquote em{color:var(--gold);font-style:italic}
+  .verse cite{display:block;margin-top:1.8rem;font-style:normal;font-size:.78rem;letter-spacing:.32em;text-transform:uppercase;color:var(--slate)}
+
+  /* ---------- VISI ---------- */
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:clamp(2rem,5vw,5rem);align-items:start}
+  .panel{
+    background:linear-gradient(160deg, rgba(255,255,255,.05), rgba(255,255,255,.01));
+    border:1px solid rgba(255,255,255,.08);
+    border-radius:18px;padding:clamp(1.6rem,3vw,2.4rem);
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  }
+  .panel h3{font-family:var(--display);font-weight:500;font-size:1.5rem;margin-bottom:.7rem;color:var(--white)}
+  .panel p{color:var(--slate);font-size:.96rem}
+  .panel .num{font-family:var(--display);color:var(--gold-dim);font-size:1rem;letter-spacing:.2em;margin-bottom:1rem;display:block}
+
+  /* ---------- PELAYANAN ---------- */
+  .ministries{display:grid;grid-template-columns:repeat(2,1fr);gap:1.2rem;margin-top:3rem}
+  .min-card{
+    position:relative;overflow:hidden;
+    border:1px solid rgba(255,255,255,.08);border-radius:16px;
+    padding:2rem;background:rgba(10,15,36,.4);
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    transition:transform .5s cubic-bezier(.2,.7,.2,1), border-color .5s ease;
+  }
+  .min-card:hover{transform:translateY(-6px);border-color:var(--gold-dim)}
+  .min-card .glyph{font-size:1.8rem;margin-bottom:1.2rem;display:block;filter:drop-shadow(0 0 12px var(--gold-dim))}
+  .min-card h4{font-family:var(--display);font-weight:500;font-size:1.25rem;margin-bottom:.5rem}
+  .min-card p{color:var(--slate);font-size:.9rem}
+  .min-card::after{
+    content:"";position:absolute;inset:0;
+    background:radial-gradient(120% 120% at 100% 0%, var(--gold-dim), transparent 45%);
+    opacity:0;transition:opacity .5s ease;pointer-events:none;
+  }
+  .min-card:hover::after{opacity:.4}
+
+  /* ---------- WAKTU ---------- */
+  .service{
+    border:1px solid rgba(255,255,255,.08);border-radius:22px;
+    background:linear-gradient(160deg, rgba(91,63,166,.12), rgba(6,9,18,.2));
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    padding:clamp(2rem,5vw,3.5rem);max-width:1000px;margin:0 auto;
+    display:grid;grid-template-columns:1.2fr 1fr;gap:3rem;align-items:center;
+  }
+  .service-times{display:flex;flex-direction:column;gap:1.2rem}
+  .service-time{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid rgba(255,255,255,.08);padding-bottom:1rem}
+  .service-time .when{font-family:var(--display);font-size:1.3rem}
+  .service-time .what{color:var(--slate);font-size:.85rem;letter-spacing:.04em}
+  .service-place .eyebrow{margin-bottom:1rem}
+  .service-place address{font-style:normal;color:var(--slate);font-size:.95rem;line-height:1.8}
+
+  /* ---------- JOIN / SOCIAL ---------- */
+  .join{text-align:center}
+  .join h2{max-width:18ch;margin-left:auto;margin-right:auto}
+  .socials{display:flex;gap:1.2rem;justify-content:center;flex-wrap:wrap;margin-top:2.6rem}
+  .social{
+    display:flex;align-items:center;gap:.8rem;
+    border:1px solid rgba(255,255,255,.12);border-radius:100px;
+    padding:.85rem 1.6rem;text-decoration:none;color:var(--white);
+    font-size:.92rem;font-weight:500;letter-spacing:.02em;
+    transition:all .4s cubic-bezier(.2,.7,.2,1);background:rgba(255,255,255,.02);
+  }
+  .social svg{width:20px;height:20px;flex-shrink:0}
+  .social.fb:hover{border-color:#4e7fff;color:#9db8ff;transform:translateY(-3px);box-shadow:0 12px 34px rgba(78,127,255,.2)}
+  .social.tt:hover{border-color:var(--magenta);color:#e0b3ff;transform:translateY(-3px);box-shadow:0 12px 34px rgba(183,92,255,.22)}
+
+  /* ---------- FOOTER ---------- */
+  footer{
+    position:relative;z-index:2;
+    border-top:1px solid rgba(255,255,255,.06);
+    padding:3rem clamp(1.2rem,6vw,6rem);
+    display:flex;justify-content:space-between;align-items:center;gap:1.5rem;flex-wrap:wrap;
+    background:rgba(6,9,18,.5);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  }
+  footer .brand{font-size:1.2rem}
+  footer .copy{color:var(--slate-dim);font-size:.78rem;letter-spacing:.04em}
+
+  /* reveal helper */
+  .reveal{opacity:0;transform:translateY(34px)}
+
+  /* ---------- RESPONSIVE ---------- */
+  @media (max-width:860px){
+    .nav-links{
+      position:fixed;inset:0;flex-direction:column;justify-content:center;gap:2rem;
+      background:rgba(6,9,18,.96);backdrop-filter:blur(20px);
+      transform:translateX(100%);transition:transform .5s cubic-bezier(.2,.7,.2,1);
+    }
+    .nav-links.open{transform:translateX(0)}
+    .nav-links a{font-size:1.2rem}
+    .menu-toggle{display:block;z-index:31}
+    .grid-2{grid-template-columns:1fr}
+    .ministries{grid-template-columns:1fr}
+    .service{grid-template-columns:1fr;gap:2rem}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation-duration:.001ms!important;transition-duration:.001ms!important}
+    html{scroll-behavior:auto}
+  }
+</style>
+</head>
+<body class="loading">
+
+  <!-- PRELOADER -->
+  <div id="loader">
+    <div class="loader-mark">GB<span>M</span></div>
+    <div class="loader-bar"></div>
+    <div class="loader-sub">Menyiapkan pelayaran</div>
+  </div>
+
+  <!-- 3D BACKGROUND -->
+  <canvas id="scene"></canvas>
+  <div class="veil"></div>
+
+  <!-- NAV -->
+  <nav id="nav">
+    <a href="#hero" class="brand"><span class="dot"></span>GBM</a>
+    <div class="nav-links" id="navLinks">
+      <a href="#bether">Makna</a>
+      <a href="#visi">Visi</a>
+      <a href="#pelayanan">Pelayanan</a>
+      <a href="#ibadah">Waktu Ibadah</a>
+      <a href="#sertai" class="btn">Sertai Kami</a>
+    </div>
+    <button class="menu-toggle" id="menuToggle" aria-label="Menu">☰</button>
+  </nav>
+
+  <div class="wrap">
+
+    <!-- HERO -->
+    <section class="hero" id="hero">
+      <div class="hero-eyebrow" data-hero="0">Gereja Bether Malaysia</div>
+      <h1>
+        <span class="line"><span data-hero="1">Sebuah bahtera</span></span>
+        <span class="line"><span data-hero="2">menembusi <em>kegelapan</em>,</span></span>
+        <span class="line"><span data-hero="3">menuju <em>Cahaya</em>.</span></span>
+      </h1>
+      <p class="hero-sub" data-hero="4">
+        Kami sebuah keluarga iman yang belayar bersama — diikat oleh kasih karunia,
+        diarah oleh firman, dan dipanggil untuk bersinar di mana sahaja kami berlabuh.
+      </p>
+      <div class="hero-cta" data-hero="5">
+        <a href="#sertai" class="cta-primary">Mulakan Pelayaran</a>
+        <a href="#visi" class="cta-ghost">Kenali kami <span>→</span></a>
+      </div>
+      <div class="scroll-hint"><span class="rail"></span>Tatal untuk belayar</div>
+    </section>
+
+    <!-- BETHER MEANING -->
+    <section id="bether">
+      <div class="verse reveal">
+        <blockquote>
+          “Sebelum hari sejuk dan bayang-bayang menghilang,
+          kembalilah, hai kekasihku, seperti rusa di atas
+          <em>gunung-gunung Bether</em>.”
+        </blockquote>
+        <cite>Kidung Agung 2:17</cite>
+      </div>
+    </section>
+
+    <!-- VISI -->
+    <section id="visi">
+      <div class="eyebrow reveal">Visi & Misi</div>
+      <h2 class="reveal">Diarahkan kepada <em>cahaya</em>,<br/>diutus untuk bersinar.</h2>
+      <p class="lead reveal" style="margin-bottom:3rem">
+        Setiap pelayaran perlukan haluan. Inilah bintang penunjuk arah yang menyatukan
+        kami sebagai sebuah jemaah.
+      </p>
+      <div class="grid-2">
+        <div class="panel reveal">
+          <span class="num">VISI</span>
+          <h3>Menjadi terang di tengah kegelapan</h3>
+          <p>Sebuah komuniti yang hidup oleh iman, bertumbuh dalam kasih,
+          dan membawa pengharapan kepada setiap insan di Malaysia dan seterusnya.</p>
+        </div>
+        <div class="panel reveal">
+          <span class="num">MISI</span>
+          <h3>Menyembah, bertumbuh, mengutus</h3>
+          <p>Kami menyembah dengan sepenuh hati, memuridkan satu sama lain dengan firman,
+          dan mengutus setiap orang untuk melayani dunia di sekeliling mereka.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- PELAYANAN -->
+    <section id="pelayanan">
+      <div class="eyebrow reveal">Pelayanan Kami</div>
+      <h2 class="reveal">Setiap orang punya <em>tempat</em> di atas bahtera ini.</h2>
+      <div class="ministries">
+        <div class="min-card reveal">
+          <span class="glyph">✦</span>
+          <h4>Ibadah & Penyembahan</h4>
+          <p>Ruang untuk hadir di hadirat Tuhan melalui pujian, doa, dan firman setiap minggu.</p>
+        </div>
+        <div class="min-card reveal">
+          <span class="glyph">◈</span>
+          <h4>Tim Multimedia</h4>
+          <p>Visual, bunyi, dan teknologi yang menyokong ibadah supaya setiap mata dan telinga tertumpu pada-Nya.</p>
+        </div>
+        <div class="min-card reveal">
+          <span class="glyph">❖</span>
+          <h4>Persekutuan & Sel</h4>
+          <p>Kumpulan kecil tempat kita bertumbuh bersama, saling menanggung, dan menjadi keluarga sebenar.</p>
+        </div>
+        <div class="min-card reveal">
+          <span class="glyph">✧</span>
+          <h4>Pemuridan</h4>
+          <p>Perjalanan iman yang berterusan — daripada lahir baru sehingga mengutus orang lain.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- WAKTU IBADAH -->
+    <section id="ibadah">
+      <div class="service reveal">
+        <div>
+          <div class="eyebrow">Waktu Ibadah</div>
+          <h2 style="font-size:clamp(1.8rem,4vw,2.6rem)">Berlabuh bersama kami.</h2>
+          <div class="service-times" style="margin-top:2rem">
+            <div class="service-time">
+              <span class="when">Ahad · 10:00 pagi</span>
+              <span class="what">Ibadah Raya</span>
+            </div>
+            <div class="service-time">
+              <span class="when">Jumaat · 8:00 malam</span>
+              <span class="what">Doa & Persekutuan</span>
+            </div>
+          </div>
+        </div>
+        <div class="service-place">
+          <div class="eyebrow">Lokasi</div>
+          <address>
+            GBM Senai / Tampoi<br/>
+            Johor, Malaysia<br/>
+            <span style="color:var(--gold-dim)">(kemas kini alamat penuh di sini)</span>
+          </address>
+        </div>
+      </div>
+    </section>
+
+    <!-- SERTAI / SOCIAL -->
+    <section id="sertai">
+      <div class="join">
+        <div class="eyebrow reveal" style="justify-content:center">Sertai Pelayaran</div>
+        <h2 class="reveal">Pelayaran ini lebih indah <em>bersama-sama</em>.</h2>
+        <p class="lead reveal" style="margin:0 auto">
+          Ikuti kami di media sosial untuk renungan harian, jadual ibadah, dan momen-momen
+          komuniti kami.
+        </p>
+        <div class="socials reveal">
+          <a class="social fb" href="https://www.facebook.com/GBMUNITY" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M24 12.07C24 5.4 18.63 0 12 0S0 5.4 0 12.07C0 18.1 4.39 23.1 10.13 24v-8.44H7.08v-3.49h3.05V9.41c0-3.02 1.79-4.69 4.53-4.69 1.31 0 2.68.24 2.68.24v2.97h-1.51c-1.49 0-1.96.93-1.96 1.89v2.25h3.33l-.53 3.49h-2.8V24C19.61 23.1 24 18.1 24 12.07z"/></svg>
+            Facebook · @GBMUNITY
+          </a>
+          <a class="social tt" href="https://www.tiktok.com/@gbmsenai15" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.6 5.82a4.28 4.28 0 0 1-1.06-2.82h-3.3v12.9a2.34 2.34 0 0 1-2.34 2.26 2.34 2.34 0 0 1-2.33-2.34 2.34 2.34 0 0 1 3.07-2.22V10.2a5.66 5.66 0 0 0-.74-.05A5.66 5.66 0 0 0 4.24 15.8a5.66 5.66 0 0 0 9.97 3.65 5.6 5.6 0 0 0 1.36-3.7l-.02-6.17a7.55 7.55 0 0 0 4.4 1.41V7.7a4.3 4.3 0 0 1-3.35-1.88z"/></svg>
+            TikTok · @gbmsenai15
+          </a>
+        </div>
+      </div>
+    </section>
+
+  </div><!-- /wrap -->
+
+  <footer>
+    <a href="#hero" class="brand"><span class="dot"></span>Gereja Bether Malaysia</a>
+    <p class="copy">© 2026 GBM · Dibina dengan iman & cahaya</p>
+  </footer>
+
+  <!-- LIBRARIES -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+
+  <script>
+  (function(){
+    "use strict";
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    /* ============ THREE.JS COSMOS ============ */
+    const canvas = document.getElementById("scene");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x060912, 0.0016);
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.1, 2000);
+    camera.position.set(0, 0, 60);
+
+    // ---- procedural sprite textures ----
+    function makeGlow(inner, outer){
+      const c = document.createElement("canvas"); c.width=c.height=128;
+      const ctx=c.getContext("2d");
+      const g=ctx.createRadialGradient(64,64,0,64,64,64);
+      g.addColorStop(0,inner); g.addColorStop(0.4,outer); g.addColorStop(1,"rgba(0,0,0,0)");
+      ctx.fillStyle=g; ctx.fillRect(0,0,128,128);
+      const t=new THREE.CanvasTexture(c); return t;
+    }
+    const starTex   = makeGlow("rgba(255,255,255,1)","rgba(200,210,255,0.35)");
+    const goldTex   = makeGlow("rgba(255,230,170,1)","rgba(243,201,105,0.45)");
+    const nebulaTex = makeGlow("rgba(150,90,220,0.9)","rgba(91,63,166,0.18)");
+
+    // ---- starfield (three parallax layers) ----
+    const starLayers = [];
+    function buildStars(count, spread, size, color, tex){
+      const geo = new THREE.BufferGeometry();
+      const pos = new Float32Array(count*3);
+      for(let i=0;i<count;i++){
+        pos[i*3]   = (Math.random()-0.5)*spread;
+        pos[i*3+1] = (Math.random()-0.5)*spread;
+        pos[i*3+2] = (Math.random()-0.5)*spread - 200;
+      }
+      geo.setAttribute("position", new THREE.BufferAttribute(pos,3));
+      const mat = new THREE.PointsMaterial({
+        size, map:tex, color, transparent:true,
+        blending:THREE.AdditiveBlending, depthWrite:false, sizeAttenuation:true
+      });
+      const pts = new THREE.Points(geo, mat);
+      scene.add(pts); starLayers.push(pts); return pts;
+    }
+    buildStars(2200, 900, 1.6, 0xffffff, starTex);
+    buildStars(900,  700, 2.6, 0xbcd0ff, starTex);
+    buildStars(220,  600, 3.4, 0xf3c969, goldTex);
+
+    // ---- nebula clouds ----
+    const nebula = new THREE.Group();
+    const nebColors = [0x5b3fa6, 0xb75cff, 0x2a3a8f, 0x7a3fae];
+    for(let i=0;i<14;i++){
+      const mat = new THREE.SpriteMaterial({
+        map:nebulaTex, color:nebColors[i%nebColors.length],
+        transparent:true, opacity:0.22, blending:THREE.AdditiveBlending, depthWrite:false
+      });
+      const s = new THREE.Sprite(mat);
+      const r = 120 + Math.random()*120;
+      s.scale.set(r,r,1);
+      s.position.set((Math.random()-0.5)*420,(Math.random()-0.5)*300,-180-Math.random()*260);
+      nebula.add(s);
+    }
+    scene.add(nebula);
+
+    // ---- the Light (destination orb) ----
+    const lightGroup = new THREE.Group();
+    lightGroup.position.set(40, 22, -420);
+    const core = new THREE.Mesh(
+      new THREE.SphereGeometry(14, 48, 48),
+      new THREE.MeshBasicMaterial({ color:0xfff0cf })
+    );
+    lightGroup.add(core);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map:goldTex, color:0xffdf9b, transparent:true, opacity:0.9,
+      blending:THREE.AdditiveBlending, depthWrite:false
+    }));
+    halo.scale.set(120,120,1); lightGroup.add(halo);
+    const haloOuter = halo.clone(); haloOuter.scale.set(240,240,1);
+    haloOuter.material = halo.material.clone(); haloOuter.material.opacity=0.4;
+    lightGroup.add(haloOuter);
+    scene.add(lightGroup);
+    const orbLight = new THREE.PointLight(0xffe7b0, 2.4, 1200);
+    orbLight.position.copy(lightGroup.position); scene.add(orbLight);
+
+    // ---- ambient + key lights for the ship ----
+    scene.add(new THREE.AmbientLight(0x3b3a66, 0.9));
+    const key = new THREE.DirectionalLight(0xfff2d6, 1.1);
+    key.position.set(40,30,-100); scene.add(key);
+    const rim = new THREE.PointLight(0x6a6fff, 1.4, 400);
+    rim.position.set(-60,-20,40); scene.add(rim);
+
+    // ---- the Ark / Ship (built from primitives) ----
+    const ship = new THREE.Group();
+    const hullMat = new THREE.MeshStandardMaterial({
+      color:0x20243f, metalness:0.65, roughness:0.32,
+      emissive:0x0a0d1f, flatShading:true
+    });
+    const trimMat = new THREE.MeshStandardMaterial({
+      color:0xf3c969, metalness:0.8, roughness:0.25,
+      emissive:0x8a6a18, emissiveIntensity:0.7
+    });
+    // sleek crystalline hull
+    const hull = new THREE.Mesh(new THREE.OctahedronGeometry(4.2, 0), hullMat);
+    hull.scale.set(1, 0.62, 3.1); ship.add(hull);
+    // upper sail / fin
+    const sail = new THREE.Mesh(new THREE.ConeGeometry(0.18, 7.5, 4), trimMat);
+    sail.scale.set(1, 1, 6); sail.position.set(0, 3.3, 0);
+    sail.rotation.x = Math.PI; ship.add(sail);
+    // side wings
+    const wingGeo = new THREE.BoxGeometry(7.5, 0.18, 2.4);
+    const wingL = new THREE.Mesh(wingGeo, trimMat); wingL.position.set(0,-0.4,-1.6);
+    wingL.rotation.z = 0.06; ship.add(wingL);
+    // engine glow
+    const engine = new THREE.Sprite(new THREE.SpriteMaterial({
+      map:goldTex, color:0x8fd0ff, transparent:true, opacity:0.95,
+      blending:THREE.AdditiveBlending, depthWrite:false
+    }));
+    engine.scale.set(14,14,1); engine.position.set(0,0,9); ship.add(engine);
+    // engine trail
+    const trailGeo = new THREE.BufferGeometry();
+    const trailN = 60, trailPos = new Float32Array(trailN*3);
+    for(let i=0;i<trailN;i++){ trailPos[i*3]= (Math.random()-0.5)*1.4; trailPos[i*3+1]=(Math.random()-0.5)*1.4; trailPos[i*3+2]=9+i*0.9; }
+    trailGeo.setAttribute("position", new THREE.BufferAttribute(trailPos,3));
+    const trail = new THREE.Points(trailGeo, new THREE.PointsMaterial({
+      size:1.4, map:goldTex, color:0x9fb8ff, transparent:true, opacity:0.5,
+      blending:THREE.AdditiveBlending, depthWrite:false
+    }));
+    ship.add(trail);
+
+    ship.position.set(-26, -6, 8);
+    ship.rotation.y = -0.5; ship.rotation.z = 0.12;
+    scene.add(ship);
+
+    // ---- shooting stars ----
+    const shooters = [];
+    function spawnShooter(){
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(6),3));
+      const line = new THREE.Line(geo, new THREE.LineBasicMaterial({
+        color:0xffffff, transparent:true, opacity:0, blending:THREE.AdditiveBlending
+      }));
+      scene.add(line);
+      const sx=(Math.random()-0.5)*400, sy=120+Math.random()*60, sz=-100-Math.random()*200;
+      const vx=-1-Math.random()*2, vy=-2-Math.random()*2;
+      shooters.push({line,x:sx,y:sy,z:sz,vx,vy,life:0,max:60+Math.random()*40});
+    }
+
+    // ---- interaction state ----
+    let mouseX=0, mouseY=0, scrollProg=0;
+    window.addEventListener("mousemove", e=>{
+      mouseX=(e.clientX/window.innerWidth-0.5);
+      mouseY=(e.clientY/window.innerHeight-0.5);
+    });
+    function updateScroll(){
+      const max = document.body.scrollHeight - window.innerHeight;
+      scrollProg = max>0 ? window.scrollY/max : 0;
+    }
+    window.addEventListener("scroll", updateScroll, {passive:true});
+    updateScroll();
+
+    // ---- resize ----
+    window.addEventListener("resize", ()=>{
+      camera.aspect = window.innerWidth/window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // ---- animation loop ----
+    let t=0, shooterTimer=0;
+    const clock = new THREE.Clock();
+    function animate(){
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      t += dt;
+
+      // camera journeys forward + parallax toward the Light
+      const targetZ = 60 - scrollProg*150;
+      const targetY = scrollProg*30;
+      camera.position.z += (targetZ - camera.position.z)*0.05;
+      camera.position.y += (targetY + (-mouseY*8) - camera.position.y)*0.05;
+      camera.position.x += ((mouseX*10) - camera.position.x)*0.05;
+      camera.lookAt(scrollProg*40, scrollProg*22, -200);
+
+      // starfields drift
+      starLayers.forEach((s,i)=>{ s.rotation.z += dt*0.006*(i+1); });
+      nebula.rotation.z += dt*0.004;
+
+      // the Light pulses
+      const pulse = 1 + Math.sin(t*1.1)*0.04;
+      halo.scale.set(120*pulse,120*pulse,1);
+      haloOuter.material.opacity = 0.32 + Math.sin(t*0.8)*0.08;
+      core.scale.setScalar(1 + Math.sin(t*1.4)*0.03);
+
+      // ship bobs, drifts, sails toward the light as you scroll
+      ship.position.y = -6 + Math.sin(t*0.8)*1.6 + scrollProg*10;
+      ship.position.x = -26 + scrollProg*40;
+      ship.position.z = 8 - scrollProg*30;
+      ship.rotation.z = 0.12 + Math.sin(t*0.5)*0.05;
+      ship.rotation.y = -0.5 + scrollProg*0.6;
+      engine.material.opacity = 0.7 + Math.sin(t*6)*0.25;
+
+      // shooting stars
+      shooterTimer += dt;
+      if(shooterTimer>1.6 && shooters.length<4){ shooterTimer=0; spawnShooter(); }
+      for(let i=shooters.length-1;i>=0;i--){
+        const sh=shooters[i]; sh.life++;
+        sh.x+=sh.vx; sh.y+=sh.vy;
+        const p=sh.line.geometry.attributes.position.array;
+        p[0]=sh.x; p[1]=sh.y; p[2]=sh.z;
+        p[3]=sh.x-sh.vx*6; p[4]=sh.y-sh.vy*6; p[5]=sh.z;
+        sh.line.geometry.attributes.position.needsUpdate=true;
+        sh.line.material.opacity = Math.sin((sh.life/sh.max)*Math.PI)*0.9;
+        if(sh.life>=sh.max){ scene.remove(sh.line); sh.line.geometry.dispose(); sh.line.material.dispose(); shooters.splice(i,1); }
+      }
+
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    /* ============ GSAP ============ */
+    window.addEventListener("load", ()=>{
+      const loader = document.getElementById("loader");
+      setTimeout(()=>{
+        loader.classList.add("done");
+        document.body.classList.remove("loading");
+
+        if(reduceMotion){
+          document.querySelectorAll("[data-hero],.reveal").forEach(el=>{
+            el.style.opacity=1; el.style.transform="none";
+          });
+          return;
+        }
+
+        gsap.registerPlugin(ScrollTrigger);
+
+        // hero intro timeline
+        const tl = gsap.timeline({ defaults:{ ease:"power3.out" } });
+        tl.from('[data-hero="0"]', { y:24, opacity:0, duration:.8 })
+          .from('[data-hero="1"] , [data-hero="2"], [data-hero="3"]', {
+            yPercent:120, opacity:0, duration:1, stagger:.12
+          }, "-=.3")
+          .from('[data-hero="4"]', { y:24, opacity:0, duration:.8 }, "-=.5")
+          .from('[data-hero="5"]', { y:24, opacity:0, duration:.8 }, "-=.55")
+          .from('.scroll-hint', { opacity:0, duration:.8 }, "-=.4");
+
+        // scroll reveals
+        gsap.utils.toArray(".reveal").forEach(el=>{
+          gsap.to(el, {
+            opacity:1, y:0, duration:1, ease:"power3.out",
+            scrollTrigger:{ trigger:el, start:"top 85%" }
+          });
+        });
+
+        // ministry card stagger
+        gsap.from(".min-card", {
+          scrollTrigger:{ trigger:".ministries", start:"top 80%" },
+          y:40, opacity:0, duration:.8, stagger:.12, ease:"power3.out"
+        });
+      }, 600);
+    });
+
+    /* ============ NAV behaviour ============ */
+    const nav = document.getElementById("nav");
+    window.addEventListener("scroll", ()=>{
+      nav.classList.toggle("scrolled", window.scrollY>40);
+    });
+    const toggle = document.getElementById("menuToggle");
+    const links = document.getElementById("navLinks");
+    toggle.addEventListener("click", ()=>{
+      const open = links.classList.toggle("open");
+      toggle.textContent = open ? "✕" : "☰";
+    });
+    links.querySelectorAll("a").forEach(a=>a.addEventListener("click", ()=>{
+      links.classList.remove("open"); toggle.textContent="☰";
+    }));
+  })();
+  </script>
+</body>
+</html>
